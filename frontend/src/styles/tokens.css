@@ -1,0 +1,34 @@
+/*
+ * Design tokens — cc-station
+ * 深色模式 (.dark) 为默认,浅色模式 (.light) 可切换。
+ * 所有数值是 "R G B",供 Tailwind 的 rgb(var(--x) / <alpha>) 使用。
+ */
+
+:root,
+.dark {
+  --bg: 15 23 42;           /* slate-900 */
+  --surface: 30 41 59;       /* slate-800 */
+  --surface-2: 51 65 85;     /* slate-700 */
+  --text: 241 245 249;       /* slate-100 */
+  --text-dim: 148 163 184;   /* slate-400 */
+  --accent: 59 130 246;      /* blue-500 */
+  --success: 16 185 129;     /* emerald-500 */
+  --warning: 245 158 11;     /* amber-500 */
+  --danger: 239 68 68;       /* red-500 */
+  --border: 51 65 85;        /* slate-700 as solid */
+  color-scheme: dark;
+}
+
+.light {
+  --bg: 248 250 252;         /* slate-50 */
+  --surface: 255 255 255;
+  --surface-2: 241 245 249;  /* slate-100 */
+  --text: 15 23 42;          /* slate-900 */
+  --text-dim: 100 116 139;   /* slate-500 */
+  --accent: 37 99 235;       /* blue-600 */
+  --success: 5 150 105;      /* emerald-600 */
+  --warning: 217 119 6;      /* amber-600 */
+  --danger: 220 38 38;       /* red-600 */
+  --border: 226 232 240;     /* slate-200 */
+  color-scheme: light;
+}

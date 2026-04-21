@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.yarn/
+.pnp.*
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+
+# Logs
+*.log
+logs/
+
+# Tests
+coverage/
+*.lcov
+
+# Station runtime data(不应入 git)
+station.db
+station.db-journal
+station.db-shm
+station.db-wal
+runtime.json
+station.lock
+screenshots/
+
+# Claude Code runtime
+.claude/scheduled_tasks.lock
+.claude/settings.local.json

@@ -1,0 +1,27 @@
+{
+  "name": "cc-station",
+  "private": true,
+  "version": "0.3.1",
+  "description": "Claude Code Station — 个人远程 AI 工作站",
+  "workspaces": [
+    "frontend",
+    "backend",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:frontend": "yarn workspace cc-station-frontend dev",
+    "dev:backend": "yarn workspace cc-station-backend dev",
+    "build": "yarn workspaces run build",
+    "type-check": "yarn workspaces run type-check",
+    "test": "yarn workspaces run test",
+    "lint": "yarn workspaces run lint"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "yarn": "^1.22"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "~6.0.2"
+  }
+}
