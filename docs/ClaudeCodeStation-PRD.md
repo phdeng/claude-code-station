@@ -38,7 +38,9 @@
   - [3.2 核心表结构](#32-核心表结构)
   - [3.3 表关系图](#33-表关系图)
 - [4. 任务池与 Worker 调度](#4-任务池与-worker-调度)
-- [5. LLM 邮件分类](#5-llm-邮件分类)
+- [5. LLM 分类 + 两路聊天](#5-llm-邮件分类)
+  - [5.6 微信浅聊天](#56-微信浅聊天chatreply)
+  - [5.7 微信深聊天](#57-微信深聊天deepchatreply--只读-claude-code)
 - [6. 通知策略](#6-通知策略)
 - [7. 项目发现与管理](#7-项目发现与管理)
 - [8. 项目集成管理](#8-项目集成管理)
@@ -641,7 +643,9 @@ db.prepare(`
 
 - **紧急度**(urgent / normal)— 决定插队还是尾附
 - **目标项目**(project_hint)— 决定哪个 Worker 接
-- **任务类型**(new_task / rerun / question / ambiguous)— 决定走哪条处理路径
+- **任务类型**(new_task / rerun / question / deep_question / ambiguous)— 决定走哪条处理路径
+
+> 分类器同时服务**邮件**和**微信通道**(阶段 6 追加),两路共用 schema。`deep_question` 是微信通道引入的新意图 —— 用户在问"项目里有啥规划 / 架构怎么做的 / 某个文件写了啥"之类需要**读项目内文档**才能回答的问题,区别于能直接查 DB 的 `question`(如"做完了吗")。邮件目前暂未实现 `deep_question` 分支(退回 `question` 行为),微信走专用的只读 `claude -p`(见 §5.7)。
 
 使用 **Claude Haiku 4.5** 做分类,理由:
 
@@ -655,7 +659,7 @@ db.prepare(`
 {
   "urgency": "urgent" | "normal",
   "project_hint": "my-app" | null,
-  "task_type": "new_task" | "rerun" | "question" | "ambiguous",
+  "task_type": "new_task" | "rerun" | "question" | "deep_question" | "ambiguous",
   "title": "≤40 中文字符的简短标题",
   "cleaned_prompt": "清理过的任务描述,直接发给 Claude Code 用",
   "reasoning": "一两句话说明为什么这么判"
@@ -683,8 +687,11 @@ Classification rules:
 3. task_type:
    - "rerun" if body references a recent task
      (e.g. "颜色再改一下", "之前那个...")
-   - "question" if asking for status/info
-     (e.g. "做完了吗?")
+   - "question" if asking **status only** (DB 可答)
+     (e.g. "做完了吗?", "在线吗?", "最近任务啥情况")
+   - "deep_question" if asking about project **content / design / docs / plans / architecture**
+     (e.g. "看看 X 项目有哪些规划", "架构怎么设计的", "PRD 写了啥",
+          "读一下 README 说说看") — 需要读项目内 CLAUDE.md / docs/* / .claude/memory/ 才能回答
    - "new_task" if describing new work
    - "ambiguous" if none of the above fits
 
@@ -703,12 +710,13 @@ Respond with ONLY the JSON object, no markdown fences.
 
 ### 5.4 分类结果处理分支
 
-| task_type | 处理动作 |
-|---|---|
-| `new_task` | 创建新 task,按 urgency 插队或尾附 |
-| `rerun` | 找到 parent_task_id(从最近任务匹配),创建继承上下文的新任务 |
-| `question` | 不创建任务,生成状态回复邮件发回用户 |
-| `ambiguous` | 创建 draft 任务,送到"收件箱项目",UI 里人工分配 |
+| task_type | 邮件通道处理动作 | 微信通道处理动作 |
+|---|---|---|
+| `new_task` | 创建新 task,按 urgency 插队或尾附 | 先生成 3-5 步规划,等用户回「确认」才落任务池 |
+| `rerun` | 找到 parent_task_id(从最近任务匹配),创建继承上下文的新任务 | 同左 |
+| `question` | 不创建任务,生成状态回复邮件发回用户 | Haiku + DB context 浅回复(见 §5.6)|
+| `deep_question` | 暂退回 `question` 行为(V2 再补) | `claude -p` 在项目 cwd 里只读跑,读 docs 回答(见 §5.7)|
+| `ambiguous` | 创建 draft 任务,送到"收件箱项目",UI 里人工分配 | 当 `question` 处理,Haiku 直接答 |
 
 ### 5.5 失败兜底
 
@@ -734,9 +742,77 @@ async classify(email) {
 }
 ```
 
-### 5.6 审计与用户覆盖
+### 5.6 微信浅聊天(chatReply)
+
+`question` / `ambiguous` 分支下的回答路径,**不进任务池、不跑 Worker**,直接让 Haiku 基于注入的结构化 context 答。
+
+**上下文三件套**(`WechatService.processReply` 从 repo 拼):
+
+```ts
+context = {
+  projects: activeProjects.map(...),              // id / name / description / tags
+  recentTasks: tasks.findAll().slice(0, 20),      // id / title / projectId / status
+  stationInfo: { loggedInUserId, version },       // 机器人身份
+}
+```
+
+Context 渲成 `<context><projects>...</projects>...</context>` XML-ish 片段拼到 user prompt 前(见 `buildChatUserMessage`),system prompt 里约束"只基于 context 里的数据如实答,没数据就坦白"。
+
+**双后端并存**:
+- **API 后端**(`createRealAnthropicClient`) · 走 `@anthropic-ai/sdk` + Haiku 4.5 · 快(~500ms)· 要 `ANTHROPIC_API_KEY`
+- **CLI 后端**(`createClaudeCliAnthropicClient`) · 走 `claude -p` 复用 claude.ai 登录态 · 慢(~3-5s)· 零 API key 依赖
+- 选择策略见 `createInfra`:显式 mock > API key 可用 > CLI 可用 > mock 兜底
+
+**分段规则** · system prompt 教模型"长回答单独起一行 `---` 分段",Station 端 `splitForWechat()` 按 `---` + 硬 3000 字切段,加 `[i/N]` 前缀串行发出,节流 250ms/段。
+
+### 5.7 微信深聊天(deepChatReply · 只读 Claude Code)
+
+`deep_question` 分支的回答路径。**只在 CLI 后端实现** —— 因为 HTTP API 无文件系统访问。
+
+**调用形态**:
+
+```ts
+spawn(CLAUDE_BIN, [
+  '-p',
+  '--model', 'haiku',
+  '--output-format', 'text',
+  '--system-prompt', DEEP_SYSTEM_FILLED_WITH_PROJECT_NAME,
+  '--allowedTools', 'Read', 'Glob', 'Grep',
+  '--disallowedTools', 'Bash', 'Edit', 'Write', 'Task',
+                       'WebFetch', 'WebSearch', 'NotebookEdit',
+  '--permission-mode', 'plan',
+], {
+  cwd: project.path,              // 来自 findActive() 的真实项目目录
+  stdio: ['pipe', 'pipe', 'pipe'],
+})
+stdin.write(userText); stdin.end()
+// 60s timeout
+```
+
+**安全边界**(五重锁):
+1. `allowedTools` 白名单:**只开 Read / Glob / Grep**(只读)
+2. `disallowedTools` 黑名单:Edit / Write / Bash / Task / WebFetch / WebSearch / NotebookEdit 全显式禁
+3. `--permission-mode plan`:即便某个 allowedTools 误配,plan 模式也拦住写操作
+4. `cwd` 必须来自 `findActive()` 返回的项目路径 —— 不接受任意路径
+5. 60s timeout vs 任务路径 30min —— 缩小逃跑时间窗口
+
+**失败降级** · `deepChatReply` 抛错时(API 后端不支持 / 项目 path 失效 / timeout),`WechatService.processReply` 自动 fallback 到 `chatReply` 浅回答,用户至少能拿到基于 DB context 的信息,不会裸见 500。
+
+**System prompt 指引**:
+- 明说可读 `CLAUDE.md / docs/*.md / .claude/memory/ / README / ROADMAP / PRD / CHANGELOG` 等**非代码**文档
+- 明说**不**读 `.ts/.tsx/.js/.py/.go` 等代码文件(避免泄漏代码,聚焦文档问答)
+- 要求回复 ≤500 字,**先结论后引用文件名**,长回答 `---` 分段
+
+**为什么不给聊天全开 Claude Code?** —— 这是刻意 trade-off:
+- 全开(bypassPermissions + 全工具 + 长 timeout)= 任务路径的语义,但聊天没有任务 ID / 没有审计闭环 / 没有工作流隔离,不适合日常问答
+- 全关(现在的 shallow chat)= 快但盲
+- 折中:只读 + 只 docs + 60s,既能答"规划/架构/文档"类问题,又不会被聊天触发副作用
+
+### 5.8 审计与用户覆盖
 
 tasks 表保存 `llm_classification` 完整 JSON,UI 里用户可展开查看"LLM 为什么这么判"。如果用户手动修改紧急度或项目,记录 `llm_overridden_at`,作为后续训练数据的采集点。
+
+微信通道 `wechat_messages.classification` 列同样保存 inbound 分类结果(JSON),`/wechat/:id` 详情页展示 taskType / projectHint / reasoning,帮用户调试"为什么这条走了深 / 浅"。
 
 ---
 ## 6. 通知策略
@@ -1728,6 +1804,7 @@ cd backend && npm run start        # 后端托管前端 dist/
 | 并发模型 | 多 Worker,项目间并行,项目内严格串行 |
 | 任务执行 | Worker Spawn(无长驻 CLI) |
 | 邮件 → 任务 | 完全 LLM 分类(Haiku),用户不参与分级 |
+| 微信聊天分层 | 浅聊天(Haiku + DB context)/ 深聊天(只读 `claude -p` 在项目 cwd 里跑,限 Read/Glob/Grep + plan 模式)/ 任务路径(Worker + bypassPermissions)三条分离 —— 见 §5.6 / §5.7 |
 | 紧急任务 | 插队不中断,通知用户"下一个先做" |
 | 任务完成无回复 | 自动 done,可后续打回重做 |
 | 截图 | Playwright MCP + web-preview-reporter Skill(已有) |

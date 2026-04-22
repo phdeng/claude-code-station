@@ -147,6 +147,7 @@ curl -s http://127.0.0.1:5174/api/auth/me
 - **集成部署**:Stop Hook 写**全局** `~/.claude/settings.json`;Playwright MCP + Skill 写**项目级** `<project>/.mcp.json` 和 `.claude/skills/`;后端按 cwd 过滤
 - **幂等管理**:所有 Station 注入的配置都用 `_station_managed` 标记,启用/禁用/升级反复执行不出错
 - **邮件分类**:完全交给 Claude Haiku 4.5,输出固定 JSON schema;失败兜底为 `ambiguous` 进收件箱
+- **微信聊天三层分路**(PRD §5.4 / 5.6 / 5.7):`question` / `ambiguous` → 浅聊天(Haiku + DB context,快);`deep_question` → 深聊天(只读 `claude -p` 在项目 cwd 里跑,仅 Read/Glob/Grep + plan 模式,60s 超时);`new_task` / `rerun` → 任务路径(Worker + bypassPermissions + 全工具,30min 超时)· **三条路径的 tool / cwd / timeout 组合是安全边界的一部分,别串台**
 - **Hook 传输**:子进程通过 `notify.js` HTTP POST 到本地 `/api/hook/notify`,带 `X-Station-Token` 校验
 - **安全**:Web UI 必须加密码认证(bcrypt 存 `.env` 不入 DB);默认 bind 127.0.0.1;邮件通道四层防御(sender 白名单 + reply token + dangerous keywords + LLM)
 - **类型共享**:前后端共用 `packages/shared-types`,不要在 frontend 或 backend 里再 duplicate 实体定义 —— 类型不一致会让 API 合约静默漂移
