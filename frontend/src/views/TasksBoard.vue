@@ -1,24 +1,42 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Plus, Sparkles } from 'lucide-vue-next'
+import { Filter, Plus, Sparkles, X } from 'lucide-vue-next'
 import KanbanBoard from '@/components/kanban/KanbanBoard.vue'
 import NewTaskDialog from '@/components/kanban/NewTaskDialog.vue'
 import TaskDetailModal from '@/components/kanban/TaskDetailModal.vue'
 import Button from '@/components/common/Button.vue'
 import Badge from '@/components/common/Badge.vue'
 import { useTasksStore } from '@/stores/tasks'
+import { useProjectsStore } from '@/stores/projects'
+import { presetProjectColor } from '@/utils/colors'
 import { onKeyStroke } from '@vueuse/core'
 
 const tasksStore = useTasksStore()
+const projectsStore = useProjectsStore()
 const route = useRoute()
 const router = useRouter()
 
 const dialogOpen = ref(false)
+const selectedProjectId = ref<string>('')
 
-const counts = computed(() => tasksStore.counts())
-const urgentPending = computed(() =>
-  tasksStore.byStatus.pending.filter((t) => t.urgency === 'urgent').length,
+const filteredTasks = computed(() => {
+  if (!selectedProjectId.value) return tasksStore.active
+  return tasksStore.active.filter((t) => t.projectId === selectedProjectId.value)
+})
+
+const counts = computed(() => {
+  const c = { pending: 0, running: 0, done: 0, failed: 0, cancelled: 0 }
+  for (const t of filteredTasks.value) c[t.status]++
+  return c
+})
+const urgentPending = computed(
+  () =>
+    filteredTasks.value.filter((t) => t.status === 'pending' && t.urgency === 'urgent').length,
+)
+
+const selectedProject = computed(() =>
+  selectedProjectId.value ? projectsStore.byId(selectedProjectId.value) : undefined,
 )
 
 // 模态路由:当子路由 /tasks/:id 匹配时,渲染 TaskDetailModal
@@ -44,7 +62,37 @@ onKeyStroke('c', (e) => {
   <div class="h-full flex flex-col">
     <!-- Sub header -->
     <div class="shrink-0 px-4 md:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-3 flex-wrap">
+        <!-- Project filter -->
+        <div class="relative inline-flex items-center">
+          <span
+            v-if="selectedProject"
+            class="w-2 h-2 rounded-full absolute left-2.5 pointer-events-none"
+            :style="{ backgroundColor: presetProjectColor(selectedProject.id) }"
+          />
+          <Filter v-else class="w-3.5 h-3.5 text-text-dim pointer-events-none absolute left-2.5" />
+          <select
+            v-model="selectedProjectId"
+            aria-label="按项目筛选任务"
+            class="h-8 pl-7 pr-8 rounded-lg bg-surface-2/40 border border-border/50 text-xs text-text focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition appearance-none cursor-pointer max-w-[220px] truncate"
+            :class="selectedProjectId ? 'border-accent/40' : ''"
+          >
+            <option value="">全部项目</option>
+            <option v-for="p in projectsStore.active" :key="p.id" :value="p.id">
+              {{ p.name }}
+            </option>
+          </select>
+          <button
+            v-if="selectedProjectId"
+            type="button"
+            aria-label="清除项目筛选"
+            class="absolute right-1 w-6 h-6 inline-flex items-center justify-center rounded-md text-text-dim hover:text-text hover:bg-surface-2/80 transition"
+            @click="selectedProjectId = ''"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
+        </div>
+
         <div class="text-xs text-text-dim flex items-center gap-2 flex-wrap">
           <span class="inline-flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-accent" />
@@ -79,10 +127,10 @@ onKeyStroke('c', (e) => {
 
     <!-- Board -->
     <div class="flex-1 min-h-0">
-      <KanbanBoard @quick-add="dialogOpen = true" />
+      <KanbanBoard :project-id="selectedProjectId || undefined" @quick-add="dialogOpen = true" />
     </div>
 
-    <NewTaskDialog v-model="dialogOpen" />
+    <NewTaskDialog v-model="dialogOpen" :default-project-id="selectedProjectId || undefined" />
     <TaskDetailModal :task-id="modalTaskId" @close="closeModal" />
   </div>
 </template>

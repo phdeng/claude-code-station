@@ -1,15 +1,30 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { TaskStatus } from '@/types'
+import type { Task, TaskStatus } from '@/types'
 import { useTasksStore } from '@/stores/tasks'
 import KanbanColumn from './KanbanColumn.vue'
 
 const COLUMNS: TaskStatus[] = ['pending', 'running', 'done', 'failed']
 
+const props = defineProps<{ projectId?: string }>()
 defineEmits<{ quickAdd: [] }>()
 
 const tasksStore = useTasksStore()
-const byStatus = computed(() => tasksStore.byStatus)
+const byStatus = computed(() => {
+  const base = tasksStore.byStatus
+  if (!props.projectId) return base
+  const filtered: Record<TaskStatus, Task[]> = {
+    pending: [],
+    running: [],
+    done: [],
+    failed: [],
+    cancelled: [],
+  }
+  for (const status of Object.keys(base) as TaskStatus[]) {
+    filtered[status] = base[status].filter((t) => t.projectId === props.projectId)
+  }
+  return filtered
+})
 </script>
 
 <template>
