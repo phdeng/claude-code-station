@@ -50,11 +50,14 @@ export interface SystemSettings {
   autoStart: boolean
 }
 
+import type { WechatSettings } from './wechat'
+
 export interface Settings {
   email: EmailSettings
   security: SecuritySettings
   behavior: BehaviorSettings
   system: SystemSettings
+  wechat: WechatSettings
 }
 
 export type Theme = 'dark' | 'light'

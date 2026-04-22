@@ -9,6 +9,8 @@ const ProjectDetail = () => import('@/views/ProjectDetail.vue')
 const EmailsList = () => import('@/views/EmailsList.vue')
 const EmailDetail = () => import('@/views/EmailDetail.vue')
 const EmailCompose = () => import('@/views/EmailCompose.vue')
+const WechatList = () => import('@/views/WechatList.vue')
+const WechatDetail = () => import('@/views/WechatDetail.vue')
 const Settings = () => import('@/views/Settings.vue')
 const AuditLog = () => import('@/views/AuditLog.vue')
 const DevComponents = () => import('@/views/DevComponents.vue')
@@ -30,6 +32,10 @@ export const routes: RouteRecordRaw[] = [
   { path: '/emails', name: 'emails', component: EmailsList },
   { path: '/emails/new', name: 'email-compose', component: EmailCompose },
   { path: '/emails/:id', name: 'email-detail', component: EmailDetail, props: true },
+
+  // 微信
+  { path: '/wechat', name: 'wechat', component: WechatList },
+  { path: '/wechat/:id', name: 'wechat-detail', component: WechatDetail, props: true },
 
   { path: '/projects', name: 'projects', component: ProjectsManage },
   { path: '/projects/:id', name: 'project-detail', component: ProjectDetail, props: true },

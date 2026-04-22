@@ -19,6 +19,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.0",
     "@cc-station/shared-types": "*",
+    "@cc-station/wechat-sdk": "*",
     "@fastify/cookie": "^11.0.2",
     "@fastify/websocket": "^11.2.0",
     "bcrypt": "^6.0.0",

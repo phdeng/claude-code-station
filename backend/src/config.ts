@@ -52,6 +52,7 @@ export const config = {
     imap: mockAll || bool(process.env.STATION_MOCK_IMAP),
     llm: mockAll || bool(process.env.STATION_MOCK_LLM),
     claude: mockAll || bool(process.env.STATION_MOCK_CLAUDE),
+    wechat: mockAll || bool(process.env.STATION_MOCK_WECHAT),
   },
 } as const
 

@@ -2,6 +2,7 @@ import { subscribeWs } from '@/composables/useWebSocket'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useEmailsStore } from '@/stores/emails'
+import { useWechatStore } from '@/stores/wechat'
 import { useAuditStore } from '@/stores/audit'
 import { useSettingsStore } from '@/stores/settings'
 import { ApiError } from '@/api/client'
@@ -21,6 +22,7 @@ export function bootstrapStation(): Promise<void> {
     const tasks = useTasksStore()
     const projects = useProjectsStore()
     const emails = useEmailsStore()
+    const wechat = useWechatStore()
     const audit = useAuditStore()
     const settings = useSettingsStore()
 
@@ -29,6 +31,8 @@ export function bootstrapStation(): Promise<void> {
         projects.load(),
         tasks.load(),
         emails.load(),
+        wechat.load().catch(() => {}),
+        wechat.loadStatus().catch(() => {}),
         settings.load(),
         audit.load().catch(() => {}),
       ])

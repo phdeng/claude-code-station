@@ -16,6 +16,7 @@ import { IMAPPoller } from './services/IMAPPoller'
 import { HookReceiver } from './services/HookReceiver'
 import { ProjectDiscoveryService } from './services/ProjectDiscoveryService'
 import { ProjectIntegrationService } from './services/ProjectIntegrationService'
+import { WechatService } from './services/WechatService'
 import { createInfra, type Infra } from './infra'
 import { SESSION_COOKIE, registerAuthGuard } from './middleware/auth'
 import { registerErrorHandler } from './middleware/errorHandler'
@@ -31,6 +32,7 @@ import { registerWebSocket } from './routes/ws'
 import { registerDashboardRoutes } from './routes/dashboard'
 import { registerWorkerRoutes } from './routes/workers'
 import { registerIntegrationRoutes } from './routes/integration'
+import { registerWechatRoutes } from './routes/wechat'
 
 export interface AppDeps {
   repos: Repositories
@@ -45,6 +47,7 @@ export interface AppDeps {
   hookReceiver: HookReceiver
   discovery: ProjectDiscoveryService
   integration: ProjectIntegrationService
+  wechatSvc: WechatService
 }
 
 export function buildDeps(): AppDeps {
@@ -58,7 +61,7 @@ export function buildDeps(): AppDeps {
   const settings = settingsSvc.load()
 
   // Station 账号可用时才用真实 infra;否则 mock
-  const infra = createInfra({ station: settings.email.station })
+  const infra = createInfra({ station: settings.email.station, wechat: settings.wechat })
 
   const authSvc = new AuthService(
     repos.auth,
@@ -103,6 +106,7 @@ export function buildDeps(): AppDeps {
     () => config.auth.hookToken || 'default-token',
     () => config.port,
   )
+  const wechatSvc = new WechatService(repos, infra, settingsSvc, taskSvc)
 
   return {
     repos,
@@ -117,6 +121,7 @@ export function buildDeps(): AppDeps {
     hookReceiver,
     discovery,
     integration,
+    wechatSvc,
   }
 }
 
@@ -152,6 +157,7 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
   registerDashboardRoutes(app, deps)
   registerWorkerRoutes(app, deps)
   registerIntegrationRoutes(app, deps)
+  registerWechatRoutes(app, deps)
   registerWebSocket(app, deps)
 
   // 根路径 - 非 API,只是一个 banner
@@ -183,6 +189,10 @@ export async function bootstrap(): Promise<{ app: FastifyInstance; deps: AppDeps
 
   // IMAP Poller
   await deps.imapPoller.start().catch((err) => logger.warn({ err }, 'imap poller failed to start'))
+
+  // Wechat Service · 真通道下 bot.login() 会阻塞等扫码,绝不能 await
+  // · 用户通过 WS(wechat:login)或 GET /api/wechat/qr 拿到二维码后再扫
+  void deps.wechatSvc.start().catch((err) => logger.warn({ err }, 'wechat service failed to start'))
 
   // 桥接所有 backend 事件到 eventBus 广播(WS 层会订阅 '*')
   eventBus.setMaxListeners(200)

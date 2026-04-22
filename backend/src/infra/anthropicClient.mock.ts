@@ -3,6 +3,10 @@ import type { AnthropicClient, ClassifyInput } from './anthropicClient'
 
 const URGENT_WORDS = ['紧急', 'urgent', 'asap', '马上', '立刻', '优先', '立即']
 const QUESTION_WORDS = ['做完了吗', '状态', 'status', '怎么样了', '吗?', 'how is', 'is it done']
+const DEEP_QUESTION_WORDS = [
+  '规划', '架构', '文档', '设计', '实现', '逻辑', '计划',
+  'readme', 'prd', 'roadmap', 'memory', 'claude.md',
+]
 
 function detectProject(input: ClassifyInput): string | null {
   const hay = `${input.subject} ${input.body}`.toLowerCase()
@@ -27,6 +31,8 @@ export function createMockAnthropicClient(): AnthropicClient {
       let taskType: EmailClassification['taskType'] = 'new_task'
       if (/^re:/i.test(input.subject) || /\[task #\w+/i.test(input.subject)) {
         taskType = 'rerun'
+      } else if (DEEP_QUESTION_WORDS.some((w) => hay.includes(w))) {
+        taskType = 'deep_question'
       } else if (QUESTION_WORDS.some((w) => hay.includes(w))) {
         taskType = 'question'
       }
@@ -49,6 +55,18 @@ export function createMockAnthropicClient(): AnthropicClient {
         cleanedPrompt: input.body.trim(),
         reasoning: `[mock] urgency=${urgency} via 关键字;taskType=${taskType};project=${projectHint ?? 'null'}`,
       }
+    },
+
+    async chatReply({ userText }): Promise<string> {
+      return `[mock 回复] 收到你说: ${userText.slice(0, 60)}`
+    },
+
+    async deepChatReply({ userText, project }): Promise<string> {
+      return `[mock-deep] 假装读了 ${project.name} 的 CLAUDE.md/docs,针对"${userText.slice(0, 30)}"返回摘要。(真环境需 claude CLI 后端)`
+    },
+
+    async planTask({ title }): Promise<string> {
+      return `1. 理解"${title}"的需求\n2. 实施必要改动\n3. 运行测试\n4. 总结并汇报`
     },
   }
 }

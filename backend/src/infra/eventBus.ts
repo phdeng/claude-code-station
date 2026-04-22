@@ -1,5 +1,15 @@
 import { EventEmitter } from 'node:events'
-import type { Task, Project, Email, AuditLogEntry, EmailSmtpStatus, Settings } from '@cc-station/shared-types'
+import type {
+  Task,
+  Project,
+  Email,
+  AuditLogEntry,
+  EmailSmtpStatus,
+  Settings,
+  WechatMessage,
+  WechatSendStatus,
+  WechatLoginStatus,
+} from '@cc-station/shared-types'
 
 /**
  * 后端内部事件总线;WebSocket 层订阅后推给前端。
@@ -14,6 +24,16 @@ export interface BackendEvents {
   'task:failed': { taskId: string; error: string }
   'email:received': { email: Email }
   'email:sent': { emailId: string; status: EmailSmtpStatus }
+  'wechat:received': { message: WechatMessage }
+  'wechat:sent': { messageId: string; status: WechatSendStatus }
+  'wechat:login': {
+    status: WechatLoginStatus
+    qrUrl?: string
+    expiresAt?: number
+    userId?: string
+    /** 回复池当前长度(可选 · 仅 queue 变化时携带) */
+    replyQueueLength?: number
+  }
   'worker:state': {
     projectId: string
     status: 'idle' | 'busy'

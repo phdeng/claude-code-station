@@ -1,6 +1,6 @@
 export type EmailDirection = 'inbound' | 'outbound'
 export type EmailSmtpStatus = 'queued' | 'sent' | 'failed'
-export type EmailTaskType = 'new_task' | 'rerun' | 'question' | 'ambiguous'
+export type EmailTaskType = 'new_task' | 'rerun' | 'question' | 'deep_question' | 'ambiguous'
 
 export interface EmailClassification {
   urgency: 'urgent' | 'normal'

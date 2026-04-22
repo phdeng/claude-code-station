@@ -54,7 +54,13 @@ export class IMAPPoller {
           return
         }
 
-        if (taskType === 'question') {
+        if (taskType === 'question' || taskType === 'deep_question') {
+          if (taskType === 'deep_question') {
+            logger.info(
+              { emailId: email.id },
+              'email · deep_question 暂退回状态回复 · TODO: 邮件深问 V2 版本再补',
+            )
+          }
           const parent = this.findParentTask(email.subject, email.projectId)
           if (!parent) {
             logger.info({ emailId: email.id }, 'question without task ref · skipping auto-reply')

@@ -1,5 +1,15 @@
 import { onMounted, onBeforeUnmount } from 'vue'
-import type { Task, Project, Email, AuditLogEntry, EmailSmtpStatus, Settings } from '@cc-station/shared-types'
+import type {
+  Task,
+  Project,
+  Email,
+  AuditLogEntry,
+  EmailSmtpStatus,
+  Settings,
+  WechatMessage,
+  WechatSendStatus,
+  WechatLoginStatus,
+} from '@cc-station/shared-types'
 
 export type ServerEvent =
   | { type: 'task:new'; payload: { task: Task } }
@@ -10,6 +20,18 @@ export type ServerEvent =
   | { type: 'task:failed'; payload: { taskId: string; error: string } }
   | { type: 'email:received'; payload: { email: Email } }
   | { type: 'email:sent'; payload: { emailId: string; status: EmailSmtpStatus } }
+  | { type: 'wechat:received'; payload: { message: WechatMessage } }
+  | { type: 'wechat:sent'; payload: { messageId: string; status: WechatSendStatus } }
+  | {
+      type: 'wechat:login'
+      payload: {
+        status: WechatLoginStatus
+        qrUrl?: string
+        expiresAt?: number
+        userId?: string
+        replyQueueLength?: number
+      }
+    }
   | { type: 'worker:state'; payload: { projectId: string; status: 'idle' | 'busy'; currentTaskId?: string; queueLength: number } }
   | { type: 'project:discovered'; payload: { project: Project } }
   | { type: 'project:missing'; payload: { projectId: string } }

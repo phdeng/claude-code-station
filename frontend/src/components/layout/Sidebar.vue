@@ -4,6 +4,7 @@ import {
   KanbanSquare,
   FolderKanban,
   Mail,
+  MessageCircle,
   Settings,
   Sparkles,
   Component,
@@ -23,6 +24,7 @@ const navSections = [
       { name: 'tasks-board', label: '任务看板', icon: KanbanSquare, path: '/tasks' },
       { name: 'projects', label: '项目', icon: FolderKanban, path: '/projects' },
       { name: 'emails', label: '邮件', icon: Mail, path: '/emails' },
+      { name: 'wechat', label: '微信', icon: MessageCircle, path: '/wechat' },
     ],
   },
   {

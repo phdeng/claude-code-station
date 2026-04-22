@@ -13,6 +13,12 @@ import type {
   EmailDirection,
   EmailSmtpStatus,
   AuditEvent,
+  WechatMessage,
+  WechatDirection,
+  WechatMessageType,
+  WechatSendStatus,
+  WechatMediaRef,
+  NotifyChannel,
 } from '@cc-station/shared-types'
 
 function parseJson<T>(v: unknown, fallback: T): T {
@@ -81,6 +87,8 @@ export interface TaskRow {
   urgency: TaskUrgency
   source: TaskSource
   source_email_id: string | null
+  source_wechat_message_id: string | null
+  notify_channel: NotifyChannel | null
   parent_task_id: string | null
   llm_classification: string | null
   worker_pid: number | null
@@ -107,6 +115,8 @@ export function rowToTask(
     source: row.source,
     parentTaskId: nullToUndef(row.parent_task_id),
     sourceEmailId: nullToUndef(row.source_email_id),
+    sourceWechatMessageId: nullToUndef(row.source_wechat_message_id),
+    notifyChannel: nullToUndef(row.notify_channel),
     startedAt: nullToUndef(row.started_at),
     completedAt: nullToUndef(row.completed_at),
     exitCode: nullToUndef(row.exit_code),
@@ -116,6 +126,50 @@ export function rowToTask(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: nullToUndef(row.deleted_at),
+  }
+}
+
+export interface WechatMessageRow {
+  id: string
+  direction: WechatDirection
+  wx_user_id: string
+  type: WechatMessageType
+  text: string
+  media: string | null
+  context_token: string | null
+  quoted_message_id: string | null
+  project_id: string | null
+  task_id: string | null
+  send_status: WechatSendStatus | null
+  error: string | null
+  classification: string | null
+  created_at: number
+  sent_at: number | null
+  deleted_at: number | null
+  reply_message_id: string | null
+}
+
+export function rowToWechatMessage(row: WechatMessageRow): WechatMessage {
+  return {
+    id: row.id,
+    direction: row.direction,
+    wxUserId: row.wx_user_id,
+    type: row.type,
+    text: row.text,
+    media: row.media ? parseJson<WechatMediaRef[]>(row.media, []) : undefined,
+    contextToken: nullToUndef(row.context_token),
+    quotedMessageId: nullToUndef(row.quoted_message_id),
+    projectId: nullToUndef(row.project_id),
+    taskId: nullToUndef(row.task_id),
+    sendStatus: nullToUndef(row.send_status),
+    error: nullToUndef(row.error),
+    classification: row.classification
+      ? parseJson<EmailClassification | undefined>(row.classification, undefined)
+      : undefined,
+    createdAt: row.created_at,
+    sentAt: nullToUndef(row.sent_at),
+    deletedAt: nullToUndef(row.deleted_at),
+    replyMessageId: nullToUndef(row.reply_message_id),
   }
 }
 

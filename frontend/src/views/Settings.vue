@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   Mail,
+  MessageCircle,
   User,
   Lock,
   Activity,
@@ -12,15 +13,55 @@ import {
   ScrollText,
   ShieldCheck,
   Inbox,
+  QrCode,
+  LogOut,
 } from 'lucide-vue-next'
 import { useSettingsStore } from '@/stores/settings'
+import { useWechatStore } from '@/stores/wechat'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/api/client'
 import Button from '@/components/common/Button.vue'
 import Badge from '@/components/common/Badge.vue'
+import WechatQrModal from '@/components/common/WechatQrModal.vue'
 
 const settings = useSettingsStore()
+const wechat = useWechatStore()
 const toast = useToast()
+
+onMounted(() => {
+  if (!wechat.status.status || wechat.status.status === 'logged_out') wechat.loadStatus()
+})
+
+const wechatQrOpen = ref(false)
+
+// 逗号分隔白名单 ↔ string[] 之间同步
+const allowedWxIdsCsv = computed({
+  get: () => settings.data.wechat.allowedWxIds.join(', '),
+  set: (v: string) => {
+    settings.data.wechat.allowedWxIds = v
+      .split(/[,\s]+/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+  },
+})
+
+async function wechatReconnect() {
+  try {
+    await wechat.reconnect()
+    toast.success('已尝试拉起微信登录')
+  } catch (err) {
+    toast.danger('拉起失败', { description: String(err) })
+  }
+}
+
+async function wechatDisconnect() {
+  try {
+    await wechat.disconnect()
+    toast.info('已断开微信')
+  } catch (err) {
+    toast.danger('断开失败', { description: String(err) })
+  }
+}
 
 // patch 辅助:字段改了就 PATCH 到后端
 let patchTimer: number | null = null
@@ -249,6 +290,187 @@ async function saveAll() {
         </Button>
       </RouterLink>
     </header>
+
+    <!-- 微信账号 · 第二通讯通道(置顶) -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-2">
+        <MessageCircle class="w-4 h-4 text-text-dim" />
+        <h2 class="text-sm font-semibold text-text">微信账号</h2>
+        <Badge variant="accent">两个账号</Badge>
+      </div>
+      <p class="text-xs text-text-dim leading-relaxed">
+        和邮件通道类似,微信通道也涉及两个角色:
+        <strong class="text-text">Station 机器人</strong>(Station 登录的企业微信/iLink 账号)和
+        <strong class="text-text">目标用户微信</strong>(白名单内的 <code class="font-mono">wxUserId</code>,也是通知接收人)。
+        MVP 只支持私聊。
+      </p>
+
+      <article class="bg-surface/40 border border-border/50 rounded-xl overflow-hidden">
+        <header class="px-5 py-3 border-b border-border/50 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-success/10 text-success flex items-center justify-center shrink-0">
+            <Server class="w-4 h-4" />
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-sm font-semibold text-text">Station 机器人</h3>
+              <Badge variant="accent" dot>技术账号</Badge>
+              <Badge v-if="wechat.status.status === 'online'" variant="success" dot>
+                在线 · {{ wechat.status.loggedInUserId ?? '' }}
+              </Badge>
+              <Badge v-else-if="wechat.status.status === 'awaiting_scan'" variant="accent" dot>
+                等待扫码
+              </Badge>
+              <Badge v-else-if="wechat.status.status === 'error'" variant="danger" dot>
+                异常
+              </Badge>
+              <Badge v-else variant="warning" dot>离线</Badge>
+              <Badge v-if="wechat.status.isMocked" variant="warning">mock</Badge>
+            </div>
+            <p class="text-[11px] text-text-dim mt-0.5">
+              Station 用来收发微信消息的机器人登录身份
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <Button variant="secondary" size="sm" @click="wechatQrOpen = true">
+              <template #prefix><QrCode class="w-3 h-3" /></template>
+              扫码登录
+            </Button>
+            <Button
+              v-if="wechat.status.status === 'online'"
+              variant="ghost"
+              size="sm"
+              @click="wechatDisconnect"
+            >
+              <template #prefix><LogOut class="w-3 h-3" /></template>
+              断开
+            </Button>
+            <Button v-else variant="ghost" size="sm" @click="wechatReconnect">
+              <template #prefix><RefreshCcw class="w-3 h-3" /></template>
+              重连
+            </Button>
+          </div>
+        </header>
+        <div class="divide-y divide-border/30">
+          <div class="px-5 py-3 flex items-center gap-3">
+            <div class="w-[200px] shrink-0">
+              <label class="text-xs text-text-dim block">启用微信通道</label>
+              <p class="text-[10px] text-text-dim/70 mt-0.5 leading-snug">
+                关闭后 Station 启动时不会拉起 wechat-sdk
+              </p>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                v-model="settings.data.wechat.enabled"
+                type="checkbox"
+                class="w-4 h-4 rounded border-border/50 bg-surface-2/40 text-accent focus:ring-2 focus:ring-accent/30"
+              />
+              <span class="text-xs text-text-dim">
+                {{ settings.data.wechat.enabled ? '已启用' : '已关闭' }}
+              </span>
+            </label>
+          </div>
+          <div class="px-5 py-3 flex items-center gap-3">
+            <div class="w-[200px] shrink-0">
+              <label class="text-xs text-text-dim block">Bot 展示名</label>
+              <p class="text-[10px] text-text-dim/70 mt-0.5 leading-snug">
+                日志 / 通知里显示的 Station 机器人名字
+              </p>
+            </div>
+            <input
+              v-model="settings.data.wechat.station.botNickname"
+              type="text"
+              class="flex-1 h-9 px-3 rounded-lg bg-surface-2/40 border border-border/50 text-sm focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
+            />
+          </div>
+          <div class="px-5 py-3 flex items-center gap-3">
+            <div class="w-[200px] shrink-0">
+              <label class="text-xs text-text-dim block">凭据目录</label>
+              <p class="text-[10px] text-text-dim/70 mt-0.5 leading-snug">
+                wechat-sdk 登录态 / tokens 存放位置
+              </p>
+            </div>
+            <input
+              v-model="settings.data.wechat.station.storageDir"
+              type="text"
+              class="flex-1 h-9 px-3 rounded-lg bg-surface-2/40 border border-border/50 text-sm font-mono focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
+            />
+          </div>
+        </div>
+      </article>
+
+      <article class="bg-surface/40 border border-border/50 rounded-xl overflow-hidden">
+        <header class="px-5 py-3 border-b border-border/50 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+            <User class="w-4 h-4" />
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-semibold text-text">目标用户微信</h3>
+              <Badge variant="success" dot>allow-list 主入口</Badge>
+            </div>
+            <p class="text-[11px] text-text-dim mt-0.5">
+              你自己的微信 wxUserId —— Station 只接受它发来的私聊,也只向它回推通知
+            </p>
+          </div>
+        </header>
+        <div class="divide-y divide-border/30">
+          <div class="px-5 py-3 flex items-center gap-3">
+            <div class="w-[200px] shrink-0">
+              <label class="text-xs text-text-dim block">展示名</label>
+            </div>
+            <input
+              v-model="settings.data.wechat.user.displayName"
+              type="text"
+              class="flex-1 h-9 px-3 rounded-lg bg-surface-2/40 border border-border/50 text-sm focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
+            />
+          </div>
+          <div class="px-5 py-3 flex items-center gap-3">
+            <div class="w-[200px] shrink-0">
+              <label class="text-xs text-text-dim block">wxUserId</label>
+              <p class="text-[10px] text-text-dim/70 mt-0.5 leading-snug">
+                iLink 里的稳定 ID,例如 <code class="font-mono">xxx@im.wechat</code>
+              </p>
+            </div>
+            <input
+              v-model="settings.data.wechat.user.wxUserId"
+              type="text"
+              class="flex-1 h-9 px-3 rounded-lg bg-surface-2/40 border border-border/50 text-sm font-mono focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
+            />
+          </div>
+          <div class="px-5 py-3 flex items-center gap-3">
+            <div class="w-[200px] shrink-0">
+              <label class="text-xs text-text-dim block">额外白名单</label>
+              <p class="text-[10px] text-text-dim/70 mt-0.5 leading-snug">
+                多个 wxUserId 用逗号或空格分隔;留空则仅允许上方一个
+              </p>
+            </div>
+            <input
+              v-model="allowedWxIdsCsv"
+              type="text"
+              placeholder="alice@im.wechat, bob@im.wechat"
+              class="flex-1 h-9 px-3 rounded-lg bg-surface-2/40 border border-border/50 text-sm font-mono focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
+            />
+          </div>
+        </div>
+      </article>
+
+      <div class="p-4 bg-surface-2/30 border border-border/40 rounded-xl flex gap-3 items-start">
+        <ShieldCheck class="w-4 h-4 text-text-dim mt-0.5 shrink-0" />
+        <div class="text-[11.5px] text-text-dim leading-relaxed space-y-1">
+          <p class="font-medium text-text">微信流向</p>
+          <p>
+            收件 · 白名单内的
+            <code class="font-mono text-text">wxUserId</code>
+            → Station 机器人(wechat-sdk onMessage)→ 危险词过滤 → 建任务
+          </p>
+          <p>
+            发件 · Station 机器人 sendText / sendImage → 仅回到原发件人
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <WechatQrModal v-model="wechatQrOpen" />
 
     <!-- 邮件角色账号 · 高亮区 -->
     <section class="space-y-4">

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Mail,
+  MessageCircle,
   PlayCircle,
   Plus,
   Server,
@@ -16,6 +17,7 @@ import {
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useEmailsStore } from '@/stores/emails'
+import { useWechatStore } from '@/stores/wechat'
 import { useAuditStore } from '@/stores/audit'
 import { formatRelative } from '@/utils/format'
 import { presetProjectColor } from '@/utils/colors'
@@ -25,6 +27,7 @@ import Button from '@/components/common/Button.vue'
 const tasks = useTasksStore()
 const projects = useProjectsStore()
 const emails = useEmailsStore()
+const wechat = useWechatStore()
 const audit = useAuditStore()
 
 const counts = computed(() => tasks.counts())
@@ -93,6 +96,15 @@ const recentActivity = computed(() => {
       variant: 'info',
     })
   }
+  for (const w of wechat.sorted.slice(0, 8)) {
+    events.push({
+      id: `wx_${w.id}`,
+      ts: w.createdAt,
+      icon: MessageCircle,
+      label: `${w.direction === 'inbound' ? '微信收到' : '微信发出'} · ${w.text.slice(0, 40) || `[${w.type}]`}`,
+      variant: w.sendStatus === 'failed' ? 'danger' : 'info',
+    })
+  }
   for (const a of audit.sorted.slice(0, 5)) {
     events.push({
       id: `au_${a.id}`,
@@ -132,7 +144,7 @@ const variantColor = {
     </header>
 
     <!-- Stats -->
-    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
       <div class="p-4 bg-surface/60 border border-border/50 rounded-xl space-y-1">
         <div class="flex items-center gap-1.5 text-xs text-text-dim">
           <Activity class="w-3.5 h-3.5" />
@@ -159,10 +171,29 @@ const variantColor = {
       <div class="p-4 bg-surface/60 border border-border/50 rounded-xl space-y-1">
         <div class="flex items-center gap-1.5 text-xs text-text-dim">
           <Mail class="w-3.5 h-3.5" />
-          24 小时邮件
+          24h 邮件
         </div>
         <p class="text-2xl font-semibold text-text tabular-nums">{{ emails.last24h.length }}</p>
       </div>
+      <RouterLink
+        :to="{ name: 'wechat' }"
+        class="p-4 bg-surface/60 border border-border/50 rounded-xl space-y-1 hover:border-accent/40 transition"
+      >
+        <div class="flex items-center gap-1.5 text-xs text-text-dim">
+          <MessageCircle class="w-3.5 h-3.5" />
+          24h 微信
+          <Badge
+            v-if="wechat.status.status === 'online'"
+            variant="success"
+            size="sm"
+            dot
+          >
+            online
+          </Badge>
+          <Badge v-else size="sm" variant="warning" dot>offline</Badge>
+        </div>
+        <p class="text-2xl font-semibold text-text tabular-nums">{{ wechat.last24h.length }}</p>
+      </RouterLink>
     </section>
 
     <!-- Urgent alert -->

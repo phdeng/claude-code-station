@@ -33,6 +33,13 @@ const FALLBACK: Settings = {
     projectScanIntervalSeconds: 300,
   },
   system: { version: '0.3.1', dataDir: '~/.claude/station', autoStart: true },
+  wechat: {
+    enabled: false,
+    station: { botNickname: 'Claude Station', storageDir: '~/.wechatbot', logLevel: 'info' },
+    user: { displayName: '', wxUserId: '' },
+    allowedWxIds: [],
+    loginStatus: 'logged_out',
+  },
 }
 
 export const useSettingsStore = defineStore('settings', () => {

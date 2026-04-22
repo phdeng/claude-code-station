@@ -49,8 +49,9 @@ export class TasksRepo {
       .prepare(
         `INSERT INTO tasks (
           id, title, prompt, project_id, status, urgency, source,
-          source_email_id, parent_task_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          source_email_id, source_wechat_message_id, notify_channel,
+          parent_task_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         t.id,
@@ -61,6 +62,8 @@ export class TasksRepo {
         t.urgency,
         t.source,
         t.sourceEmailId ?? null,
+        t.sourceWechatMessageId ?? null,
+        t.notifyChannel ?? null,
         t.parentTaskId ?? null,
         t.createdAt,
         t.updatedAt,

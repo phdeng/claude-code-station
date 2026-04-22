@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from '@cc-station/shared-types'
+import type { Task, TaskStatus, NotifyChannel } from '@cc-station/shared-types'
 import type { Repositories } from '../repositories'
 import { newId } from '../utils/id'
 import { eventBus } from '../infra/eventBus'
@@ -10,6 +10,8 @@ export interface CreateTaskInput {
   urgency?: 'urgent' | 'normal'
   source?: Task['source']
   sourceEmailId?: string
+  sourceWechatMessageId?: string
+  notifyChannel?: NotifyChannel
   parentTaskId?: string
 }
 
@@ -28,6 +30,8 @@ export class TaskService {
       source: input.source ?? 'ui',
       parentTaskId: input.parentTaskId,
       sourceEmailId: input.sourceEmailId,
+      sourceWechatMessageId: input.sourceWechatMessageId,
+      notifyChannel: input.notifyChannel,
       logs: [],
       turns: [],
       createdAt: now,

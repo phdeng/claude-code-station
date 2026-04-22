@@ -48,6 +48,20 @@ export const DEFAULT_SETTINGS: Settings = {
     dataDir: '~/.claude/station',
     autoStart: true,
   },
+  wechat: {
+    enabled: false,
+    station: {
+      botNickname: 'Claude Code Station',
+      storageDir: '~/.wechatbot',
+      logLevel: 'info',
+    },
+    user: {
+      displayName: '我',
+      wxUserId: '',
+    },
+    allowedWxIds: [],
+    loginStatus: 'logged_out',
+  },
 }
 
 function randomToken(): string {

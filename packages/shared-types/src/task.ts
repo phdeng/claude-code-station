@@ -1,6 +1,7 @@
 export type TaskStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled'
 export type TaskUrgency = 'urgent' | 'normal'
-export type TaskSource = 'ui' | 'email' | 'rerun'
+export type TaskSource = 'ui' | 'email' | 'rerun' | 'wechat'
+export type NotifyChannel = 'email' | 'wechat' | 'both' | 'none'
 
 export const TASK_STATUSES: TaskStatus[] = ['pending', 'running', 'done', 'failed']
 
@@ -36,6 +37,8 @@ export interface Task {
   source: TaskSource
   parentTaskId?: string
   sourceEmailId?: string
+  sourceWechatMessageId?: string
+  notifyChannel?: NotifyChannel
   startedAt?: number
   completedAt?: number
   exitCode?: number

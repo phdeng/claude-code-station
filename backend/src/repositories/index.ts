@@ -8,6 +8,7 @@ import { TaskLogsRepo } from './taskLogs'
 import { SettingsRepo } from './settings'
 import { AuditRepo } from './audit'
 import { AuthRepo } from './auth'
+import { WechatMessagesRepo } from './wechatMessages'
 
 export interface Repositories {
   projects: ProjectsRepo
@@ -19,6 +20,7 @@ export interface Repositories {
   settings: SettingsRepo
   audit: AuditRepo
   auth: AuthRepo
+  wechatMessages: WechatMessagesRepo
 }
 
 export function createRepositories(): Repositories {
@@ -33,6 +35,7 @@ export function createRepositories(): Repositories {
     settings: new SettingsRepo(db),
     audit: new AuditRepo(db),
     auth: new AuthRepo(db),
+    wechatMessages: new WechatMessagesRepo(db),
   }
 }
 
@@ -45,3 +48,4 @@ export * from './taskLogs'
 export * from './settings'
 export * from './audit'
 export * from './auth'
+export * from './wechatMessages'
